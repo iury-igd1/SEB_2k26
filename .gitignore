@@ -1,55 +1,21 @@
-# Prerequisites
-*.d
+# Pastas de build geradas pelo STM32CubeIDE ao compilar
+Debug/
+Release/
 
-# Object files
+# Arquivos de build individuais (caso apareçam fora de Debug/Release)
 *.o
-*.ko
-*.obj
-*.elf
-
-# Linker output
-*.ilk
+*.d
+*.su
+*.cyclo
+*.list
 *.map
-*.exp
-
-# Precompiled Headers
-*.gch
-*.pch
-
-# Libraries
-*.lib
-*.a
-*.la
-*.lo
-
-# Shared objects (inc. Windows DLLs)
-*.dll
-*.so
-*.so.*
-*.dylib
-
-# Executables
-*.exe
-*.out
-*.app
-*.i*86
-*.x86_64
+*.elf
+*.bin
 *.hex
 
-# Debug files
-*.dSYM/
-*.su
-*.idb
-*.pdb
+# Configurações de debug/launch específicas de cada máquina
+*.launch
 
-# Kernel Module Compile Results
-*.mod*
-*.cmd
-.tmp_versions/
-modules.order
-Module.symvers
-Mkfile.old
-dkms.conf
-
-# debug information files
-*.dwo
+# Arquivos de sistema operacional
+.DS_Store
+Thumbs.db
