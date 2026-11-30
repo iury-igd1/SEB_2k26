@@ -7,7 +7,7 @@
 
 #include "main.h"
 #include "nova_fonte.h"
-#include "st7735/st7735.h" // Para usar a ST7735_DrawPixel
+#include "ST7735/st7735.h" // Para usar a ST7735_DrawPixel
 
 // FONTE BAIXADA DO SITE:
 // https://rop.nl/truetype2gfx/
@@ -488,7 +488,7 @@ const uint16_t Fonte_Maiusculas_16x16[] = {
     0x7FFE, 0x7FFE, 0x000C, 0x0018, 0x0030, 0x0060, 0x00C0, 0x0180, 0x0300, 0x0600, 0x0C00, 0x1800, 0x7FFE, 0x7FFE, 0x0000, 0x0000
 };
 
-// Nossa nova função de desenho, super enxuta e à prova de bugs!
+// Desenha espaços e letras maiúsculas com a fonte de 16 × 16 pixels e avanço horizontal de 14 pixels
 void Desenhar_Palavra(int x, int y, char texto[], int cor_texto) {
     int cursor_x = x;
 

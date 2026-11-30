@@ -32,12 +32,14 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-#define LED_ON 		HAL_GPIO_WritePin(LED_GPIO_Port, LED_Pin, GPIO_PIN_SET)
-#define LED_OFF 	HAL_GPIO_WritePin(LED_GPIO_Port, LED_Pin, GPIO_PIN_RESET)
-#define BUZZER_ON	HAL_GPIO_WritePin(BUZZER_GPIO_Port, BUZZER_Pin, GPIO_PIN_SET)
-#define BUZZER_OFF	HAL_GPIO_WritePin(BUZZER_GPIO_Port, BUZZER_Pin, GPIO_PIN_RESET)
-#define LER_BOTAO1	HAL_GPIO_ReadPin(BOTAO_MAIS_GPIO_Port, BOTAO_MAIS_Pin)
-#define LER_BOTAO2	HAL_GPIO_ReadPin(BOTAO_MENOS_GPIO_Port, BOTAO_MENOS_Pin)
+#define LED_ON  HAL_GPIO_WritePin(LED_GPIO_Port, LED_Pin, GPIO_PIN_SET)
+#define LED_OFF HAL_GPIO_WritePin(LED_GPIO_Port, LED_Pin, GPIO_PIN_RESET)
+
+#define BUZZER_ON  HAL_GPIO_WritePin(BUZZER_GPIO_Port, BUZZER_Pin, GPIO_PIN_SET)
+#define BUZZER_OFF HAL_GPIO_WritePin(BUZZER_GPIO_Port, BUZZER_Pin, GPIO_PIN_RESET)
+
+#define LER_BOTAO_MAIS 	HAL_GPIO_ReadPin(BOTAO_MAIS_GPIO_Port, BOTAO_MAIS_Pin)
+#define LER_BOTAO_MENOS HAL_GPIO_ReadPin(BOTAO_MENOS_GPIO_Port, BOTAO_MENOS_Pin)
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -48,8 +50,9 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
+// Temperatura simulada, inicialmente em 20 graus. Cada comando altera o valor em um grau
 int temperatura = 20, ajuste = 1;
-GPIO_PinState botao_menos, botao_mais;
+GPIO_PinState botaoMenos, botaoMais;
 
 /* USER CODE END PV */
 
@@ -101,62 +104,66 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-	  botao_mais = LER_BOTAO1;
-	  botao_menos = LER_BOTAO2;
+	// A combinação lida seleciona o comando
+    botaoMais = LER_BOTAO_MAIS;
+    botaoMenos = LER_BOTAO_MENOS;
 
-	  if (botao_mais == GPIO_PIN_RESET && botao_menos == GPIO_PIN_SET) {
-		  while (LER_BOTAO1 == GPIO_PIN_RESET || LER_BOTAO2 == GPIO_PIN_RESET) {
-		  }
+    if (botaoMais == GPIO_PIN_RESET && botaoMenos == GPIO_PIN_SET) {
+      while (LER_BOTAO_MAIS == GPIO_PIN_RESET || LER_BOTAO_MENOS == GPIO_PIN_RESET) {
+      }
 
-		  temperatura += ajuste;
-		  if (temperatura > 50) {
-			  temperatura = 50;
-			  BUZZER_ON;
-			  LED_ON; 	HAL_Delay(250);
-			  LED_OFF; 	HAL_Delay(250);
-			  LED_ON; 	HAL_Delay(250);
-			  BUZZER_OFF;
-			  LED_OFF;
-		  }
-		  else {
-			  BUZZER_ON;
-			  LED_ON;	HAL_Delay(250);
-			  BUZZER_OFF;
-			  LED_OFF;
-		  }
-	  }
-	  else if (botao_menos == GPIO_PIN_RESET && botao_mais == GPIO_PIN_SET) {
-		  while (LER_BOTAO1 == GPIO_PIN_RESET || LER_BOTAO2 == GPIO_PIN_RESET) {
-		  }
+      temperatura += ajuste;
+      // Uma tentativa de ultrapassar 50 graus mantém o valor em 50 e aciona o aviso de limite
+      if (temperatura > 50) {
+        temperatura = 50;
+        BUZZER_ON;
+        LED_ON; HAL_Delay(250);
+        LED_OFF; HAL_Delay(250);
+        LED_ON; HAL_Delay(250);
+        BUZZER_OFF;
+        LED_OFF;
+      }
+      else {
+        BUZZER_ON;
+        LED_ON; HAL_Delay(250);
+        BUZZER_OFF;
+        LED_OFF;
+      }
+    }
+    else if (botaoMenos == GPIO_PIN_RESET && botaoMais == GPIO_PIN_SET) {
+      while (LER_BOTAO_MAIS == GPIO_PIN_RESET || LER_BOTAO_MENOS == GPIO_PIN_RESET) {
+      }
 
-		  temperatura -= ajuste;
-		  if (temperatura < -10) {
-			  temperatura = -10;
-			  BUZZER_ON;
-			  LED_ON;	HAL_Delay(250);
-			  LED_OFF;	HAL_Delay(250);
-			  LED_ON;	HAL_Delay(250);
-			  BUZZER_OFF;
-			  LED_OFF;
-		  }
-		  else {
-			  BUZZER_ON;
-			  LED_ON;	HAL_Delay(250);
-			  BUZZER_OFF;
-			  LED_OFF;
-		  }
-	  }
-	  else if (botao_mais == GPIO_PIN_RESET && botao_menos == GPIO_PIN_RESET) {
-		  while (LER_BOTAO1 == GPIO_PIN_RESET || LER_BOTAO2 == GPIO_PIN_RESET) {
-		  }
+      temperatura -= ajuste;
+      // Uma tentativa de descer abaixo de -10 graus mantém o valor em -10 e aciona o mesmo aviso
+      if (temperatura < -10) {
+        temperatura = -10;
+        BUZZER_ON;
+        LED_ON; HAL_Delay(250);
+        LED_OFF; HAL_Delay(250);
+        LED_ON; HAL_Delay(250);
+        BUZZER_OFF;
+        LED_OFF;
+      }
+      else {
+        BUZZER_ON;
+        LED_ON; HAL_Delay(250);
+        BUZZER_OFF;
+        LED_OFF;
+      }
+    }
+    // Se os dois botões estiverem pressionados, emite o aviso e conserva a temperatura
+    else if (botaoMais == GPIO_PIN_RESET && botaoMenos == GPIO_PIN_RESET) {
+      while (LER_BOTAO_MAIS == GPIO_PIN_RESET || LER_BOTAO_MENOS == GPIO_PIN_RESET) {
+      }
 
-		  BUZZER_ON;
-		  LED_ON;	HAL_Delay(250);
-		  LED_OFF;	HAL_Delay(250);
-		  LED_ON;	HAL_Delay(250);
-		  BUZZER_OFF;
-		  LED_OFF;
-	  }
+      BUZZER_ON;
+      LED_ON; HAL_Delay(250);
+      LED_OFF; HAL_Delay(250);
+      LED_ON; HAL_Delay(250);
+      BUZZER_OFF;
+      LED_OFF;
+    }
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -186,8 +193,8 @@ void SystemClock_Config(void)
   }
   /** Initializes the CPU, AHB and APB buses clocks
   */
-  RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK|RCC_CLOCKTYPE_SYSCLK
-                              |RCC_CLOCKTYPE_PCLK1|RCC_CLOCKTYPE_PCLK2;
+  RCC_ClkInitStruct.ClockType =
+      RCC_CLOCKTYPE_HCLK | RCC_CLOCKTYPE_SYSCLK | RCC_CLOCKTYPE_PCLK1 | RCC_CLOCKTYPE_PCLK2;
   RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_HSI;
   RCC_ClkInitStruct.AHBCLKDivider = RCC_SYSCLK_DIV1;
   RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV1;
@@ -213,21 +220,20 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOB, BUZZER_Pin|LED_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOB, BUZZER_Pin | LED_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pins : BOTAO_MENOS_Pin BOTAO_MAIS_Pin */
-  GPIO_InitStruct.Pin = BOTAO_MENOS_Pin|BOTAO_MAIS_Pin;
+  GPIO_InitStruct.Pin = BOTAO_MENOS_Pin | BOTAO_MAIS_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
   /*Configure GPIO pins : BUZZER_Pin LED_Pin */
-  GPIO_InitStruct.Pin = BUZZER_Pin|LED_Pin;
+  GPIO_InitStruct.Pin = BUZZER_Pin | LED_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
-
 }
 
 /* USER CODE BEGIN 4 */
@@ -249,7 +255,7 @@ void Error_Handler(void)
   /* USER CODE END Error_Handler_Debug */
 }
 
-#ifdef  USE_FULL_ASSERT
+#ifdef USE_FULL_ASSERT
 /**
   * @brief  Reports the name of the source file and the source line number
   *         where the assert_param error has occurred.

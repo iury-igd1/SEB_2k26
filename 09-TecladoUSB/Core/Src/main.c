@@ -33,8 +33,8 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-#define LER_BOTAO_A9		    HAL_GPIO_ReadPin(BOTAO_A9_GPIO_Port, BOTAO_A9_Pin)
-#define LER_BOTAO_A10			HAL_GPIO_ReadPin(BOTAO_A10_GPIO_Port, BOTAO_A10_Pin)
+#define LER_BOTAO_A9  HAL_GPIO_ReadPin(BOTAO_A9_GPIO_Port, BOTAO_A9_Pin)
+#define LER_BOTAO_A10 HAL_GPIO_ReadPin(BOTAO_A10_GPIO_Port, BOTAO_A10_Pin)
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -52,8 +52,8 @@ extern USBD_HandleTypeDef hUsbDeviceFS;
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 /* USER CODE BEGIN PFP */
-void USB_SendKey(uint8_t modifier, uint8_t keycode);
-void USB_ReleaseKey(void);
+void enviarTeclaUsb(uint8_t modificador, uint8_t codigoTecla);
+void soltarTeclaUsb(void);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -98,25 +98,27 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  while (1) {
-	  if (LER_BOTAO_A9 == GPIO_PIN_RESET && LER_BOTAO_A10 == GPIO_PIN_SET) {
-		  USB_SendKey(0x00, 0x4F); // Seta para direita
-		  HAL_Delay(50);
-		  USB_ReleaseKey();
-	  }
+  while (1)
+  {
+    if (LER_BOTAO_A9 == GPIO_PIN_RESET && LER_BOTAO_A10 == GPIO_PIN_SET) {
+      enviarTeclaUsb(0x00, 0x4F); // Seta para direita
+      HAL_Delay(50);
+      soltarTeclaUsb();
+    }
 
-	  if (LER_BOTAO_A9 == GPIO_PIN_SET && LER_BOTAO_A10 == GPIO_PIN_RESET) {
-		  USB_SendKey(0x00, 0x50); // Seta para esquerda
-		  HAL_Delay(50);
-		  USB_ReleaseKey();
-	  }
+    if (LER_BOTAO_A9 == GPIO_PIN_SET && LER_BOTAO_A10 == GPIO_PIN_RESET) {
+      enviarTeclaUsb(0x00, 0x50); // Seta para esquerda
+      HAL_Delay(50);
+      soltarTeclaUsb();
+    }
 
-	  if (LER_BOTAO_A9 == GPIO_PIN_RESET && LER_BOTAO_A10 == GPIO_PIN_RESET) {
-		  USB_SendKey(0x00, 0x2C); // Espaço
-		  HAL_Delay(50);
-		  USB_ReleaseKey();
-	  }
-	  HAL_Delay(500);
+    if (LER_BOTAO_A9 == GPIO_PIN_RESET && LER_BOTAO_A10 == GPIO_PIN_RESET) {
+      enviarTeclaUsb(0x00, 0x2C); // Espaço
+      HAL_Delay(50);
+      soltarTeclaUsb();
+    }
+    // Aguarda 500 ms antes da próxima leitura. Um botão ainda pressionado poderá gerar outro comando
+    HAL_Delay(500);
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -149,8 +151,8 @@ void SystemClock_Config(void)
   }
   /** Initializes the CPU, AHB and APB buses clocks
   */
-  RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK|RCC_CLOCKTYPE_SYSCLK
-                              |RCC_CLOCKTYPE_PCLK1|RCC_CLOCKTYPE_PCLK2;
+  RCC_ClkInitStruct.ClockType =
+      RCC_CLOCKTYPE_HCLK | RCC_CLOCKTYPE_SYSCLK | RCC_CLOCKTYPE_PCLK1 | RCC_CLOCKTYPE_PCLK2;
   RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
   RCC_ClkInitStruct.AHBCLKDivider = RCC_SYSCLK_DIV1;
   RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV2;
@@ -185,7 +187,7 @@ static void MX_GPIO_Init(void)
   HAL_GPIO_WritePin(LED_GPIO_Port, LED_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pins : BOTAO_A9_Pin BOTAO_A10_Pin */
-  GPIO_InitStruct.Pin = BOTAO_A9_Pin|BOTAO_A10_Pin;
+  GPIO_InitStruct.Pin = BOTAO_A9_Pin | BOTAO_A10_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
@@ -196,22 +198,21 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(LED_GPIO_Port, &GPIO_InitStruct);
-
 }
 
 /* USER CODE BEGIN 4 */
-void USB_SendKey(uint8_t modifier, uint8_t keycode)
-{
- uint8_t report[7] = {0};
- report[0] = modifier; // ex: 0x02 = Shift esquerdo
- report[1] = keycode; // ex: 0x04 = tecla 'A'
- USBD_HID_SendReport(&hUsbDeviceFS, report, 7);
+// Monta o relatório HID de sete bytes usado: um byte de modificadores e seis posições de tecla
+void enviarTeclaUsb(uint8_t modificador, uint8_t codigoTecla) {
+  uint8_t relatorio[7] = {0};
+  relatorio[0] = modificador; // ex: 0x02 = Shift esquerdo
+  relatorio[1] = codigoTecla; // ex: 0x04 = tecla 'A'
+  USBD_HID_SendReport(&hUsbDeviceFS, relatorio, 7);
 }
 
-void USB_ReleaseKey(void)
-{
- uint8_t report[7] = {0};
- USBD_HID_SendReport(&hUsbDeviceFS, report, 7);
+// Solicita o envio de um relatório zerado para informar ao computador que todos os modificadores e teclas foram soltos
+void soltarTeclaUsb(void) {
+  uint8_t relatorio[7] = {0};
+  USBD_HID_SendReport(&hUsbDeviceFS, relatorio, 7);
 }
 
 /* USER CODE END 4 */
@@ -231,7 +232,7 @@ void Error_Handler(void)
   /* USER CODE END Error_Handler_Debug */
 }
 
-#ifdef  USE_FULL_ASSERT
+#ifdef USE_FULL_ASSERT
 /**
   * @brief  Reports the name of the source file and the source line number
   *         where the assert_param error has occurred.

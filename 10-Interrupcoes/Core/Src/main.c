@@ -42,11 +42,11 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-volatile uint32_t cont[4]; 			// atendimentos
-volatile uint32_t ativas = 0; 		// ISRs rodando
-volatile uint32_t maxAtivas = 0; 	// maior aninhamento
-volatile uint8_t registro[40]; 		// ordem dos eventos
-volatile uint32_t nReg = 0;
+volatile uint32_t cont[4]; // Atendimentos do botão de índice i (B1 a B4)
+volatile uint32_t ativas = 0; // Callbacks que entraram e ainda não terminaram
+volatile uint32_t maxAtivas = 0; // Maior profundidade de aninhamento observada
+volatile uint8_t registro[40]; // Histórico dos códigos de entrada e saída dos callbacks
+volatile uint32_t totalRegistros = 0; // Quantidade de posições já preenchidas no histórico
 
 /* USER CODE END PV */
 
@@ -59,14 +59,20 @@ static void MX_GPIO_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-static void anota(uint8_t ev) {
-	__disable_irq(); // seção crítica
-	if (nReg < 40) registro[nReg++] = ev;
-	__enable_irq();
+// Protege a atualização do índice e do histórico contra preempção
+// Guarda os primeiros 40 eventos e descarta os seguintes
+static void registrarEvento(uint8_t evento) {
+  __disable_irq();
+  if (totalRegistros < 40) {
+    registro[totalRegistros++] = evento;
+  }
+  __enable_irq();
 }
 
-static void trabalhoLongo(void) { // ~1 s
-	for (volatile uint32_t i = 0; i < 3000000; i++) {}
+// Prolonga o atendimento para dar tempo de acionar outro botão e observar a preempção
+static void trabalhoLongo(void) {
+  for (volatile uint32_t i = 0; i < 3000000; i++) {
+  }
 }
 
 /* USER CODE END 0 */
@@ -107,17 +113,16 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-//	  static GPIO_PinState ant = GPIO_PIN_SET;
-//	  GPIO_PinState agora = HAL_GPIO_ReadPin(B1_GPIO_Port, B1_Pin);
+//	static GPIO_PinState ant = GPIO_PIN_SET;
+//    GPIO_PinState agora = HAL_GPIO_ReadPin(B1_GPIO_Port, B1_Pin);
 //
-//	  if (ant == GPIO_PIN_SET && agora == GPIO_PIN_RESET) {
-//		  toquesPolling++;
-//	  }
+//    if (ant == GPIO_PIN_SET && agora == GPIO_PIN_RESET) {
+//      toquesPolling++;
+//    }
 //
-//	  ant = agora;
-//	  HAL_GPIO_TogglePin(LED1_GPIO_Port, LED1_Pin);
-//	  HAL_Delay(500);
-
+//    ant = agora;
+//    HAL_GPIO_TogglePin(LED1_GPIO_Port, LED1_Pin);
+//    HAL_Delay(500);
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -147,8 +152,8 @@ void SystemClock_Config(void)
   }
   /** Initializes the CPU, AHB and APB buses clocks
   */
-  RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK|RCC_CLOCKTYPE_SYSCLK
-                              |RCC_CLOCKTYPE_PCLK1|RCC_CLOCKTYPE_PCLK2;
+  RCC_ClkInitStruct.ClockType =
+      RCC_CLOCKTYPE_HCLK | RCC_CLOCKTYPE_SYSCLK | RCC_CLOCKTYPE_PCLK1 | RCC_CLOCKTYPE_PCLK2;
   RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_HSI;
   RCC_ClkInitStruct.AHBCLKDivider = RCC_SYSCLK_DIV1;
   RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV1;
@@ -174,16 +179,16 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOB, LED1_Pin|LED2_Pin|LED3_Pin|LED4_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOB, LED1_Pin | LED2_Pin | LED3_Pin | LED4_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pins : B1_Pin B2_Pin B3_Pin B4_Pin */
-  GPIO_InitStruct.Pin = B1_Pin|B2_Pin|B3_Pin|B4_Pin;
+  GPIO_InitStruct.Pin = B1_Pin | B2_Pin | B3_Pin | B4_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
   /*Configure GPIO pins : LED1_Pin LED2_Pin LED3_Pin LED4_Pin */
-  GPIO_InitStruct.Pin = LED1_Pin|LED2_Pin|LED3_Pin|LED4_Pin;
+  GPIO_InitStruct.Pin = LED1_Pin | LED2_Pin | LED3_Pin | LED4_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
@@ -195,30 +200,44 @@ static void MX_GPIO_Init(void)
 
   HAL_NVIC_SetPriority(EXTI15_10_IRQn, 2, 0);
   HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
-
 }
 
 /* USER CODE BEGIN 4 */
-GPIO_TypeDef* const ledPort[4] = {LED1_GPIO_Port, LED2_GPIO_Port, LED3_GPIO_Port, LED4_GPIO_Port};
+GPIO_TypeDef *const ledPort[4] = {LED1_GPIO_Port, LED2_GPIO_Port, LED3_GPIO_Port, LED4_GPIO_Port};
 const uint16_t ledPin[4] = {LED1_Pin, LED2_Pin, LED3_Pin, LED4_Pin};
 
+// Identifica o botão, acende seu LED durante o atendimento e registra entrada e saída
+// A dezena indica B1 a B4. A unidade 1 indica entrada e 2 indica saída
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
-	int b;
-	if (GPIO_Pin == B1_Pin) b = 0;
-	else if (GPIO_Pin == B2_Pin) b = 1;
-	else if (GPIO_Pin == B3_Pin) b = 2;
-	else if (GPIO_Pin == B4_Pin) b = 3;
-	else return;
-	ativas++;
+  int indiceBotao;
+  if (GPIO_Pin == B1_Pin) {
+    indiceBotao = 0;
+  }
+  else if (GPIO_Pin == B2_Pin) {
+    indiceBotao = 1;
+  }
+  else if (GPIO_Pin == B3_Pin) {
+    indiceBotao = 2;
+  }
+  else if (GPIO_Pin == B4_Pin) {
+    indiceBotao = 3;
+  }
+  else {
+    return;
+  }
+  ativas++;
 
-	if (ativas > maxAtivas) maxAtivas = ativas;
-	anota(10 * (b + 1) + 1); // 11 = B1 entrou
-	cont[b]++;
-	HAL_GPIO_WritePin(ledPort[b], ledPin[b], GPIO_PIN_SET);
-	trabalhoLongo(); // longa SÓ no experimento
-	HAL_GPIO_WritePin(ledPort[b], ledPin[b], GPIO_PIN_RESET);
-	anota(10 * (b + 1) + 2); // 12 = B1 saiu
-	ativas--;
+  if (ativas > maxAtivas) {
+    maxAtivas = ativas;
+  }
+
+  registrarEvento(10 * (indiceBotao + 1) + 1); // 11 = B1 entrou
+  cont[indiceBotao]++;
+  HAL_GPIO_WritePin(ledPort[indiceBotao], ledPin[indiceBotao], GPIO_PIN_SET);
+  trabalhoLongo();
+  HAL_GPIO_WritePin(ledPort[indiceBotao], ledPin[indiceBotao], GPIO_PIN_RESET);
+  registrarEvento(10 * (indiceBotao + 1) + 2); // 12 = B1 saiu
+  ativas--;
 }
 
 /* USER CODE END 4 */
@@ -238,7 +257,7 @@ void Error_Handler(void)
   /* USER CODE END Error_Handler_Debug */
 }
 
-#ifdef  USE_FULL_ASSERT
+#ifdef USE_FULL_ASSERT
 /**
   * @brief  Reports the name of the source file and the source line number
   *         where the assert_param error has occurred.

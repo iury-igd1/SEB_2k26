@@ -9,153 +9,168 @@
 #include "app.h"
 
 // Defines para simplificar comandos de Read e Write
-#define LER_B1		HAL_GPIO_ReadPin(B1_GPIO_Port, B1_Pin)
-#define LER_B2		HAL_GPIO_ReadPin(B2_GPIO_Port, B2_Pin)
-#define LER_B3		HAL_GPIO_ReadPin(B3_GPIO_Port, B3_Pin)
-#define LED1_ON		HAL_GPIO_WritePin(LED1_GPIO_Port, LED1_Pin, GPIO_PIN_SET)
-#define LED1_OFF	HAL_GPIO_WritePin(LED1_GPIO_Port, LED1_Pin, GPIO_PIN_RESET)
-#define LED2_ON		HAL_GPIO_WritePin(LED2_GPIO_Port, LED2_Pin, GPIO_PIN_SET)
-#define LED2_OFF	HAL_GPIO_WritePin(LED2_GPIO_Port, LED2_Pin, GPIO_PIN_RESET)
-#define LED3_ON		HAL_GPIO_WritePin(LED3_GPIO_Port, LED3_Pin, GPIO_PIN_SET)
-#define LED3_OFF	HAL_GPIO_WritePin(LED3_GPIO_Port, LED3_Pin, GPIO_PIN_RESET)
+#define LER_B1 HAL_GPIO_ReadPin(B1_GPIO_Port, B1_Pin)
+#define LER_B2 HAL_GPIO_ReadPin(B2_GPIO_Port, B2_Pin)
+#define LER_B3 HAL_GPIO_ReadPin(B3_GPIO_Port, B3_Pin)
+
+#define LED1_ON  HAL_GPIO_WritePin(LED1_GPIO_Port, LED1_Pin, GPIO_PIN_SET)
+#define LED1_OFF HAL_GPIO_WritePin(LED1_GPIO_Port, LED1_Pin, GPIO_PIN_RESET)
+#define LED2_ON  HAL_GPIO_WritePin(LED2_GPIO_Port, LED2_Pin, GPIO_PIN_SET)
+#define LED2_OFF HAL_GPIO_WritePin(LED2_GPIO_Port, LED2_Pin, GPIO_PIN_RESET)
+#define LED3_ON  HAL_GPIO_WritePin(LED3_GPIO_Port, LED3_Pin, GPIO_PIN_SET)
+#define LED3_OFF HAL_GPIO_WritePin(LED3_GPIO_Port, LED3_Pin, GPIO_PIN_RESET)
 
 // Variáveis
-uint32_t inicioSerie; 		// Tempo, em ms, do início da série
-uint32_t somaTempos = 0; 	// Soma dos tempos dos ciclos para calcular a média
-uint32_t mediaTempos; 	 	// Média dos tempos (somaTempos / 5)
+uint32_t inicioSerie; // Tick de início do ciclo atual, em ms
+uint32_t somaTempos = 0; // Acumulador usado no cálculo da média das folgas
+uint32_t mediaTempos; // Resultado da divisão do acumulador por cinco
 
-int totalSeries; // Total de ciclos em uma série (até 5)
+int totalSeries; // Número do ciclo atual dentro da série, de 1 a 5
 
 volatile _Bool b1Pressionado = 0; // Flag para verificar se b1 foi pressionado
 volatile _Bool perdeu = 1; // Verifica se perdeu o ciclo
 
-volatile int largada = 0; // 0 = não iniciada, 1 = em andamento, 2 = passou
+// 0 = chegada desabilitada, 1 = janela aberta
+volatile int largada = 0; // Estado consultado por B1
 
-volatile uint32_t folga_ms; 	// Folga em um ciclo (15s - tempo usado)
-volatile uint32_t passou; 		// Quanto tempo passou em um ciclo, dentro da interrupção
-volatile uint32_t tempo; 		// Quanto tempo passou em um ciclo
-volatile uint32_t restante_ms; 	// Quanto falta em um ciclo
-volatile uint32_t folga[5]; 	// Vetor para armazenar os tempos em uma série
+volatile uint32_t folgaMs; // Folga em um ciclo (15s - tempo usado)
+volatile uint32_t passou; // Quanto tempo passou em um ciclo, dentro da interrupção
+volatile uint32_t tempo; // Quanto tempo passou em um ciclo
+volatile uint32_t restanteMs; // Quanto falta em um ciclo
+static volatile uint32_t instanteChegada; // Instante do primeiro toque
+volatile uint32_t folga[5]; // Folga registrada em cada um dos cinco ciclos
 
-void piscarLeds(void) { // Função para piscar os 3 LEDs da placa
-	LED1_ON;
-	LED2_ON;
-	LED3_ON;
-	HAL_Delay(300);
-	LED1_OFF;
-	LED2_OFF;
-	LED3_OFF;
-	HAL_Delay(300);
+// Uma piscada completa mantém os três LEDs acesos por 300 ms e apagados por outros 300 ms
+void piscarLeds(void) {
+  LED1_ON;
+  LED2_ON;
+  LED3_ON;
+  HAL_Delay(300);
+  LED1_OFF;
+  LED2_OFF;
+  LED3_OFF;
+  HAL_Delay(300);
 }
 
-void sinalSaida(void) { // Função que dá o sinal de saída
-	LED1_OFF; // Garante que os LEDs comecem apagados
-	LED2_OFF;
-	LED3_OFF;
-	HAL_Delay(100);
+// Sinaliza a saída com duas piscadas, avança o número do ciclo e registra o tick inicial da janela de 15 segundos
+void sinalSaida(void) {
+  largada = 0;
+  LED1_OFF; // Garante que os LEDs comecem apagados
+  LED2_OFF;
+  LED3_OFF;
+  HAL_Delay(100);
 
-	largada = 0; // Largada não iniciada
-	piscarLeds();
-	piscarLeds();
+  largada = 0; // Largada não iniciada
+  piscarLeds();
+  piscarLeds();
 
-	largada = 1; // Largada em andamento
-	totalSeries++;
-	inicioSerie = HAL_GetTick(); // Registra o momento do início do ciclo
+  totalSeries++;
+  b1Pressionado = 0;
+  perdeu = 1;
+  inicioSerie = HAL_GetTick(); // Registra o momento do início do ciclo
+  largada = 1;
 }
 
-void mostrarFolga(uint32_t folga_ms) { // Função para atribuir nota para a folga
-	if (folga_ms >= 4000) { // Acende os 3 LEDs
-		LED1_ON;
-		LED2_ON;
-		LED3_ON;
-	}
-	else if (folga_ms >= 1000) { // Acende 2 LEDs
-		LED1_ON;
-		LED2_ON;
-		LED3_OFF;
-	}
-	else { // Acende 1 LED
-		LED1_ON;
-		LED2_OFF;
-		LED3_OFF;
-	}
+// Exibe a folga: três LEDs a partir de 4.000 ms, dois de 1.000 a 3.999 ms e um abaixo de 1.000 ms
+void mostrarFolga(uint32_t folgaMs) {
+  if (folgaMs >= 4000) {
+    // Acende os 3 LEDs
+    LED1_ON;
+    LED2_ON;
+    LED3_ON;
+  }
+  else if (folgaMs >= 1000) {
+    // Acende 2 LEDs
+    LED1_ON;
+    LED2_ON;
+    LED3_OFF;
+  }
+  else {
+    // Acende 1 LED
+    LED1_ON;
+    LED2_OFF;
+    LED3_OFF;
+  }
 }
 
-void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) { // FUnção que registra o momento que B1 é apertado
-	if (GPIO_Pin == B1_Pin && !b1Pressionado) {
-		if (largada == 1) { // Se o ciclo está em andamento
-			b1Pressionado = 1;
-			passou = HAL_GetTick() - inicioSerie; // Vê quanto tempo passou
-			folga_ms = INTERVALO_MS - passou; // Calcula a folga
-			perdeu = 0;
-
-			mostrarFolga(folga_ms); // Chama a função que mostra a nota do ciclo
-			folga[totalSeries - 1] = folga_ms; // Registra a folga no vetor
-			largada = 0; // Finaliza o ciclo
-		}
-		else if (largada == 2) { // Se já se passaram 15s
-			b1Pressionado = 1;
-			folga_ms = 0; // Folga = 0 (requisito)
-			folga[totalSeries - 1] = folga_ms; // Registra a folga no vetor
-
-			piscarLeds(); // Pisca os LEDs 5 vezes
-			piscarLeds();
-			piscarLeds();
-			piscarLeds();
-			piscarLeds();
-
-			b1Pressionado = 0;
-		}
-	}
+// Trata B1 conforme o estado do ciclo
+// Na janela aberta, registra o tempo desde a saída e calcula a folga
+// No estado de prazo encerrado, grava zero
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
+  if (GPIO_Pin == B1_Pin && largada == 1 && !b1Pressionado) {
+    instanteChegada = HAL_GetTick();
+    b1Pressionado = 1;
+  }
 }
 
+// Ao detectar B2, executa cinco ciclos consecutivos. Depois da série, volta a consultar os comandos no laço principal
+void App_Loop(void) {
+  if (LER_B2 == GPIO_PIN_RESET) {
+    // Iniciar série
+    totalSeries = 0;
+    for (int j = 0; j <= 4; j++) {
+      // 5 ciclos por série
+      sinalSaida();
+
+      // Mantém a duração do ciclo mesmo quando B1 registra uma chegada antecipada
+      // Ao ultrapassar 15.000 ms, sinaliza a perda se nenhuma chegada foi aceita
+      for (;;) {
+        tempo = HAL_GetTick() - inicioSerie;
+
+        if (tempo > INTERVALO_MS) {
+          largada = 0;
+        }
+
+        restanteMs = (tempo < INTERVALO_MS) ? INTERVALO_MS - tempo : 0;
+
+        if (b1Pressionado && perdeu) {
+          passou = instanteChegada - inicioSerie;
+
+          if (passou <= INTERVALO_MS) {
+            folgaMs = INTERVALO_MS - passou;
+            folga[totalSeries - 1] = folgaMs;
+            perdeu = 0;
+            largada = 0;
+            mostrarFolga(folgaMs);
+          }
+        }
+
+        if (tempo > INTERVALO_MS) {
+          break;
+        }
+      }
+
+      if (perdeu) {
+        folgaMs = 0;
+        folga[totalSeries - 1] = 0;
+
+        for (int i = 0; i < 5; i++) {
+          piscarLeds();
+        }
+
+        HAL_Delay(1000);
+      }
+    }
+
+    LED1_OFF; // Garante que os LEDs terminem apagados
+    LED2_OFF;
+    LED3_OFF;
+  }
+
+  if (LER_B3 == GPIO_PIN_RESET) {
+	// Calcula a média das cinco folgas, incluindo zero para os ciclos perdidos
+    somaTempos = folga[0] + folga[1] + folga[2] + folga[3] + folga[4]; // Soma os tempos
+    mediaTempos = somaTempos / 5; // Calcula a média
+
+    mostrarFolga(mediaTempos); // Exibe a avaliação por dois segundos
+
+    HAL_Delay(2000);
+    LED1_OFF;
+    LED2_OFF;
+    LED3_OFF;
+  }
+}
+
+// Ponto de inicialização chamado pelo main
 void App_Init(void) {
-}
-
-void App_Loop(void) { // Loop
-	if (LER_B2 == GPIO_PIN_RESET) { // Iniciar série
-		totalSeries = 0;
-		for (int j = 0; j <= 4; j++) { // 5 ciclos por série
-			perdeu = 1;
-			sinalSaida();
-
-			while (1) {
-				tempo = HAL_GetTick() - inicioSerie; // Conta o tempo que já passou
-				restante_ms = INTERVALO_MS - tempo;
-				if (tempo > INTERVALO_MS) { // Se passaram 15s
-					largada = 2;
-					b1Pressionado = 0;
-
-					if (perdeu == 1) {
-						folga[totalSeries - 1] = 0; // Registra a folga no vetor
-
-						piscarLeds();
-						piscarLeds();
-						piscarLeds();
-						piscarLeds();
-						piscarLeds();
-						HAL_Delay(1000);
-					}
-
-					break;
-				}
-			}
-		}
-
-		LED1_OFF; // Garante que os LEDs terminem apagados
-		LED2_OFF;
-		LED3_OFF;
-	}
-
-	if (LER_B3 == GPIO_PIN_RESET) { // Calcular média da série
-		somaTempos = folga[0] + folga[1] + folga[2] + folga[2] + folga[4]; // Soma os tempos
-		mediaTempos = somaTempos / 5; // Calcula a média
-
-		mostrarFolga(mediaTempos); // Mostra a nota
-
-		HAL_Delay(2000);
-		LED1_OFF;
-		LED2_OFF;
-		LED3_OFF;
-	}
 }

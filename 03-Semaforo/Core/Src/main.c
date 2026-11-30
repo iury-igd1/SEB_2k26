@@ -32,12 +32,14 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-#define LED1_ON 		HAL_GPIO_WritePin(LED1_GPIO_Port, LED1_Pin, GPIO_PIN_SET)
-#define LED2_ON 		HAL_GPIO_WritePin(LED2_GPIO_Port, LED2_Pin, GPIO_PIN_SET)
-#define PISCA_LED_1 	HAL_GPIO_TogglePin(LED1_GPIO_Port, LED1_Pin)
-#define PISCA_LED_2 	HAL_GPIO_TogglePin(LED2_GPIO_Port, LED2_Pin)
-#define LER_BOTAO_1		HAL_GPIO_ReadPin(SENSOR1_GPIO_Port, SENSOR1_Pin)
-#define LER_BOTAO_2		HAL_GPIO_ReadPin(SENSOR2_GPIO_Port, SENSOR2_Pin)
+#define LED1_ON HAL_GPIO_WritePin(LED1_GPIO_Port, LED1_Pin, GPIO_PIN_SET)
+#define LED2_ON	HAL_GPIO_WritePin(LED2_GPIO_Port, LED2_Pin, GPIO_PIN_SET)
+
+#define PISCAR_LED1	HAL_GPIO_TogglePin(LED1_GPIO_Port, LED1_Pin)
+#define PISCAR_LED2 HAL_GPIO_TogglePin(LED2_GPIO_Port, LED2_Pin)
+
+#define LER_SENSOR1 HAL_GPIO_ReadPin(SENSOR1_GPIO_Port, SENSOR1_Pin)
+#define LER_SENSOR2 HAL_GPIO_ReadPin(SENSOR2_GPIO_Port, SENSOR2_Pin)
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -48,7 +50,8 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-GPIO_PinState sensor1, sensor2;
+GPIO_PinState sensor1;
+GPIO_PinState sensor2;
 
 /* USER CODE END PV */
 
@@ -100,28 +103,33 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-	  sensor1 = LER_BOTAO_1;
-	  sensor2 = LER_BOTAO_2;
+	// 1 indica repouso e 0 indica acionamento
+    sensor1 = LER_SENSOR1;
+    sensor2 = LER_SENSOR2;
 
-	  if (sensor1 == 1 && sensor2 == 1) {
-		  LED1_ON;
-		  LED2_ON;
-	  }
-	  else if (sensor1 == 0 && sensor2 == 1) {
-		  LED1_ON;
-		  PISCA_LED_2;
-		  HAL_Delay(100);
-	  }
-	  else if (sensor1 == 1 && sensor2 == 0) {
-		  LED2_ON;
-		  PISCA_LED_1;
-		  HAL_Delay(100);
-	  }
-	  else {
-		  PISCA_LED_1;
-		  PISCA_LED_2;
-		  HAL_Delay(100);
-	  }
+    // Com os dois sensores em repouso, mantém os dois LEDs acesos
+    if (sensor1 == 1 && sensor2 == 1) {
+      LED1_ON;
+      LED2_ON;
+    }
+    // Somente o sensor 1 está acionado: LED1 permanece aceso e LED2 alterna a cada 100 ms
+    else if (sensor1 == 0 && sensor2 == 1) {
+      LED1_ON;
+      PISCAR_LED2;
+      HAL_Delay(100);
+    }
+    // Somente o sensor 2 está acionado: LED2 permanece aceso e LED1 alterna a cada 100 ms
+    else if (sensor1 == 1 && sensor2 == 0) {
+      LED2_ON;
+      PISCAR_LED1;
+      HAL_Delay(100);
+    }
+    // Com os dois sensores acionados, inverte o estado atual de cada LED a cada 100 ms
+    else {
+      PISCAR_LED1;
+      PISCAR_LED2;
+      HAL_Delay(100);
+    }
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -151,8 +159,8 @@ void SystemClock_Config(void)
   }
   /** Initializes the CPU, AHB and APB buses clocks
   */
-  RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK|RCC_CLOCKTYPE_SYSCLK
-                              |RCC_CLOCKTYPE_PCLK1|RCC_CLOCKTYPE_PCLK2;
+  RCC_ClkInitStruct.ClockType =
+      RCC_CLOCKTYPE_HCLK | RCC_CLOCKTYPE_SYSCLK | RCC_CLOCKTYPE_PCLK1 | RCC_CLOCKTYPE_PCLK2;
   RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_HSI;
   RCC_ClkInitStruct.AHBCLKDivider = RCC_SYSCLK_DIV1;
   RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV1;
@@ -178,21 +186,20 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOB, LED1_Pin|LED2_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOB, LED1_Pin | LED2_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pins : SENSOR1_Pin SENSOR2_Pin */
-  GPIO_InitStruct.Pin = SENSOR1_Pin|SENSOR2_Pin;
+  GPIO_InitStruct.Pin = SENSOR1_Pin | SENSOR2_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
   /*Configure GPIO pins : LED1_Pin LED2_Pin */
-  GPIO_InitStruct.Pin = LED1_Pin|LED2_Pin;
+  GPIO_InitStruct.Pin = LED1_Pin | LED2_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
-
 }
 
 /* USER CODE BEGIN 4 */
@@ -214,7 +221,7 @@ void Error_Handler(void)
   /* USER CODE END Error_Handler_Debug */
 }
 
-#ifdef  USE_FULL_ASSERT
+#ifdef USE_FULL_ASSERT
 /**
   * @brief  Reports the name of the source file and the source line number
   *         where the assert_param error has occurred.

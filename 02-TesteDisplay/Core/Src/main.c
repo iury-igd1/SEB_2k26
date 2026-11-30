@@ -90,6 +90,7 @@ int main(void)
   MX_GPIO_Init();
   MX_SPI1_Init();
   /* USER CODE BEGIN 2 */
+  // Com o SPI1 e os GPIOs já configurados, inicializa o controlador do display
   ST7735_Init();
 
   /* USER CODE END 2 */
@@ -98,7 +99,8 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-	  ST7735_Test();
+	// Repete o teste de texto e linhas para permitir a conferência visual
+    ST7735_Test();
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -130,8 +132,8 @@ void SystemClock_Config(void)
   }
   /** Initializes the CPU, AHB and APB buses clocks
   */
-  RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK|RCC_CLOCKTYPE_SYSCLK
-                              |RCC_CLOCKTYPE_PCLK1|RCC_CLOCKTYPE_PCLK2;
+  RCC_ClkInitStruct.ClockType =
+      RCC_CLOCKTYPE_HCLK | RCC_CLOCKTYPE_SYSCLK | RCC_CLOCKTYPE_PCLK1 | RCC_CLOCKTYPE_PCLK2;
   RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
   RCC_ClkInitStruct.AHBCLKDivider = RCC_SYSCLK_DIV1;
   RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV2;
@@ -178,7 +180,6 @@ static void MX_SPI1_Init(void)
   /* USER CODE BEGIN SPI1_Init 2 */
 
   /* USER CODE END SPI1_Init 2 */
-
 }
 
 /**
@@ -198,7 +199,7 @@ static void MX_GPIO_Init(void)
   HAL_GPIO_WritePin(ST7735_CS_GPIO_Port, ST7735_CS_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOB, ST7735_DC_Pin|ST7735_RES_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOB, ST7735_DC_Pin | ST7735_RES_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin : ST7735_CS_Pin */
   GPIO_InitStruct.Pin = ST7735_CS_Pin;
@@ -208,12 +209,11 @@ static void MX_GPIO_Init(void)
   HAL_GPIO_Init(ST7735_CS_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pins : ST7735_DC_Pin ST7735_RES_Pin */
-  GPIO_InitStruct.Pin = ST7735_DC_Pin|ST7735_RES_Pin;
+  GPIO_InitStruct.Pin = ST7735_DC_Pin | ST7735_RES_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
-
 }
 
 /* USER CODE BEGIN 4 */
@@ -235,7 +235,7 @@ void Error_Handler(void)
   /* USER CODE END Error_Handler_Debug */
 }
 
-#ifdef  USE_FULL_ASSERT
+#ifdef USE_FULL_ASSERT
 /**
   * @brief  Reports the name of the source file and the source line number
   *         where the assert_param error has occurred.
