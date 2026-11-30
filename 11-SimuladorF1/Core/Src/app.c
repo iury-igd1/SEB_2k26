@@ -146,9 +146,9 @@ void App_Loop(void) {
     // Sorteia de 1000 a 3000 ms
     tempoApagar = (rand() % 2001) + 1000;
 
-    largada = 1;
     b1Pressionado = 0;
     queimou = 0;
+    largada = 1;
 
     sequenciaLargada();
 
