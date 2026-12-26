@@ -2,7 +2,7 @@
  * app.c
  *
  *  Created on: Nov 16, 2026
- *      Author: Alunos
+ *      Author: iuryg
  */
 
 #include "main.h"

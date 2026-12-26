@@ -2,7 +2,7 @@
  * app.h
  *
  *  Created on: Nov 16, 2026
- *      Author: Alunos
+ *      Author: iuryg
  */
 
 #ifndef INC_APP_H_
