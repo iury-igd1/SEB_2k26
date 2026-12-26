@@ -22,16 +22,11 @@
 #define LED3_ON  HAL_GPIO_WritePin(LED3_GPIO_Port, LED3_Pin, GPIO_PIN_SET)
 #define LED3_OFF HAL_GPIO_WritePin(LED3_GPIO_Port, LED3_Pin, GPIO_PIN_RESET)
 
-/* O callback de B1 e o laço principal compartilham o estado da largada,
-   a indicação de queimada e o instante em que o piloto saiu */
+// O callback de B1 e o laço principal compartilham o estado da largada, a indicação de queimada e o instante em que o piloto saiu
 volatile _Bool b1Pressionado = 0, queimou;
 
+// 0 = nenhuma tentativa ativa, 1 = luzes em sequência, 2 = luzes apagadas e aguardando B1
 volatile int largada = 0;
-/*
- * largada == 0: nenhuma tentativa ativa
- * largada == 1: luzes em sequência
- * largada == 2: luzes apagadas, aguardando B1
- */
 
 volatile uint32_t pilotoSaiu;
 
@@ -121,12 +116,12 @@ void mostrarNota(uint32_t tempoMs) {
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
   if (GPIO_Pin == B1_Pin && !b1Pressionado) {
     if (largada == 1) {
-      /* B1 antes de as luzes apagarem: queimou. */
+      // B1 antes de as luzes apagarem: queimou
       queimou = 1;
       b1Pressionado = 1;
     }
     else if (largada == 2) {
-      /* Primeiro toque válido após o apagamento. */
+      // Primeiro toque válido após o apagamento
       pilotoSaiu = HAL_GetTick();
       b1Pressionado = 1;
     }
@@ -136,7 +131,7 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
 // B2 conduz uma tentativa completa, da sequência de luzes à avaliação
 // B3 consulta a média das reações válidas já registradas
 void App_Loop(void) {
-  /* B2 inicia uma tentativa, até o limite de cinco. */
+  // B2 inicia uma tentativa, até o limite de cinco
   if (LER_B2 == GPIO_PIN_RESET && tentativas < NUM_LARGADAS) {
     while (LER_B2 == GPIO_PIN_RESET) {
     }
